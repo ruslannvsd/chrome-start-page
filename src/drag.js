@@ -8,16 +8,18 @@ export function setupDrag(grid, onMove) {
     preview.style.left = Math.max(4, Math.min(x + 14, innerWidth - preview.offsetWidth - 4)) + 'px';
     preview.style.top = Math.max(4, Math.min(y + 14, innerHeight - preview.offsetHeight - 4)) + 'px';
     const hit = document.elementFromPoint(x, y);
-    const crumb = hit?.closest('[data-destination]');
+    const home = hit?.closest('[data-destination]');
     const tile = hit?.closest('.card[data-id]');
     let target;
-    if (crumb) {
-      target = { element: crumb, id: crumb.dataset.destination, placement: 'inside' };
-    } else if (tile && tile !== card) {
+    if (home) {
+      target = { element: home, id: home.dataset.destination, placement: 'inside' };
+    } else if (tile && tile !== card && !card.contains(tile)) {
       const bounds = tile.getBoundingClientRect();
       const fraction = (x - bounds.left) / bounds.width;
-      const inside = tile.dataset.kind === 'folder' && fraction >= .24 && fraction <= .76;
-      target = { element: tile, id: tile.dataset.id, placement: inside ? 'inside' : fraction < .5 ? 'before' : 'after' };
+      const nested = tile.parentElement !== grid;
+      const inside = tile.dataset.kind === 'folder' && fraction >= .20 && fraction <= .80;
+      const before = nested ? y < bounds.top + bounds.height / 2 : fraction < .5;
+      target = { element: tile, id: tile.dataset.id, placement: inside ? 'inside' : before ? 'before' : 'after' };
     }
     if (drag.target) drag.target.element.classList.remove('drop-' + drag.target.placement);
     if (target) target.element.classList.add('drop-' + target.placement);

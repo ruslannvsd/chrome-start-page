@@ -50,16 +50,11 @@ function notify(message, symbol = 'check') {
   statusTimer = setTimeout(() => { status.replaceChildren(); status.removeAttribute('title'); }, 4000);
 }
 
-function currentFolder() {
+function revealLinkedFolder() {
   const id = new URLSearchParams(location.hash.slice(1)).get('folder');
-  const found = id && findItem(config.items, id);
-  return found?.item.kind === 'folder' ? found : null;
-}
-
-function openFolder(id) {
-  history.pushState(null, '', id ? '#folder=' + encodeURIComponent(id) : location.pathname + location.search);
-  render();
-  $('#collection-title').focus({ preventScroll: true });
+  if (!id || !/^[a-z\d_-]+$/i.test(id)) return;
+  const heading = grid.querySelector('[data-kind="folder"][data-id="' + id + '"] > .item-row > h2');
+  heading?.focus();
 }
 
 function applyTheme() {
@@ -70,8 +65,10 @@ function applyTheme() {
 
 function sizeGrid() {
   const { gap, columns } = config.settings;
-  const fit = Math.max(1, Math.floor((grid.clientWidth + gap) / (132 + gap)));
-  grid.style.setProperty('--columns', Math.min(fit, columns || 3));
+  const width = grid.clientWidth;
+  const fit = Math.max(1, Math.floor((width + gap) / (194 + gap)));
+  const automatic = width >= 800 ? 3 : width >= 540 ? 2 : 1;
+  grid.style.setProperty('--columns', Math.min(fit, columns || automatic));
 }
 
 function applySettings() {
@@ -108,60 +105,46 @@ function tileIcon(item) {
 }
 
 function tile(item) {
-  const card = make('article', 'card');
+  const folder = item.kind === 'folder';
+  const card = make(folder ? 'section' : 'article', 'card');
   card.dataset.id = item.id;
   card.dataset.kind = item.kind;
   card.dataset.color = item.color ?? 'slate';
 
-  const folder = item.kind === 'folder';
-  const action = make(folder ? 'button' : 'a', 'tile-action');
-  if (folder) {
-    action.type = 'button';
-    action.addEventListener('click', () => openFolder(item.id));
-  } else action.href = item.url;
-  labelIcon(action, folder ? 'Open ' + item.name : item.name);
-  action.append(tileIcon(item));
+  const row = make('div', 'item-row');
+  const action = make(folder ? 'h2' : 'a', 'item-label');
+  if (folder) action.tabIndex = -1;
+  else action.href = item.url;
+  action.append(tileIcon(item), make('span', 'item-name', item.name));
 
   const tools = make('div', 'card-tools');
   if (organizing) tools.append(button('Move ' + item.name, () => moveMenu(item), 'grip', 'icon-button drag-handle'));
+  if (folder) {
+    const add = button('Add to ' + item.name, () => addMenu(item), 'plus');
+    add.setAttribute('aria-haspopup', 'dialog');
+    tools.append(add);
+  }
   const more = button('Options for ' + item.name, () => itemMenu(item), 'more');
   more.setAttribute('aria-haspopup', 'dialog');
   tools.append(more);
-  card.addEventListener('contextmenu', event => {
-    if (event.target.closest('.drag-handle')) { event.preventDefault(); return; }
+  row.addEventListener('contextmenu', event => {
+    if (event.target.closest('a')) return;
     event.preventDefault();
-    itemMenu(item);
+    if (!event.target.closest('.drag-handle')) itemMenu(item);
   });
-  card.append(action, tools);
+  row.append(action, tools);
+  card.append(row);
+  if (folder && item.children.length) {
+    const children = make('div', 'folder-children');
+    children.append(...item.children.map(tile));
+    card.append(children);
+  }
   return card;
 }
 
 function render() {
   cancelDrag();
-  const current = currentFolder();
-  const crumbs = $('#breadcrumbs');
-  crumbs.replaceChildren();
-  crumbs.hidden = !current;
-  if (current) {
-    for (const entry of [{ id: '', name: 'Home' }, ...current.parents]) {
-      const crumb = button(entry.name, () => openFolder(entry.id), entry.id ? 'folder' : 'home');
-      if (entry.id) {
-        crumb.dataset.color = entry.color;
-        crumb.replaceChildren(tileIcon(entry));
-      }
-      crumb.dataset.destination = entry.id;
-      crumbs.append(crumb, icon('chevron'));
-    }
-    const location = make('span', 'current-folder');
-    location.setAttribute('aria-current', 'location');
-    location.setAttribute('aria-label', current.item.name);
-    location.title = current.item.name;
-    location.dataset.color = current.item.color;
-    location.append(tileIcon(current.item));
-    crumbs.append(location);
-  }
-  $('#collection-title').textContent = current?.item.name ?? 'Shortcuts';
-  grid.replaceChildren(...(current?.item.children ?? config.items).map(tile));
+  grid.replaceChildren(...config.items.map(tile));
   $('#organize').replaceChildren(icon(organizing ? 'check' : 'organize'));
   labelIcon($('#organize'), organizing ? 'Done' : 'Organize');
   $('#organize').setAttribute('aria-pressed', organizing);
@@ -263,7 +246,7 @@ function choose(title, options, symbol) {
   showDialog(title, list, symbol);
 }
 
-function editItem(kind, original) {
+function editItem(kind, original, folderId) {
   const form = $('#editor-template').content.firstElementChild.cloneNode(true);
   const name = form.elements.namedItem('label');
   const url = form.elements.namedItem('url');
@@ -275,7 +258,6 @@ function editItem(kind, original) {
   name.value = original?.name ?? '';
   url.value = original?.url ?? '';
   color.value = original?.color ?? 'blue';
-  const folderId = currentFolder()?.item.id;
   submit(form, async data => {
     const candidate = structuredClone(config);
     const siblings = original ? findItem(candidate.items, original.id)?.siblings :
@@ -297,10 +279,10 @@ function editItem(kind, original) {
   name.focus();
 }
 
-function addMenu() {
-  choose('Add to ' + (currentFolder()?.item.name ?? 'Shortcuts'), [
-    { label: 'New shortcut', symbol: 'link', action: () => editItem('shortcut') },
-    { label: 'New folder', symbol: 'folderAdd', action: () => editItem('folder') },
+function addMenu(folder) {
+  choose('Add to ' + (folder?.name ?? 'Shortcuts'), [
+    { label: 'New shortcut', symbol: 'link', action: () => editItem('shortcut', undefined, folder?.id) },
+    { label: 'New folder', symbol: 'folderAdd', action: () => editItem('folder', undefined, folder?.id) },
   ], 'plus');
 }
 
@@ -458,7 +440,7 @@ function settings() {
 const cancelDrag = setupDrag(grid, move);
 new ResizeObserver(sizeGrid).observe(grid);
 appearance.addEventListener('change', applyTheme);
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', revealLinkedFolder);
 window.addEventListener('storage', event => {
   if (event.key !== storageKey && event.key !== null) return;
   const editing = modal.open;
@@ -472,7 +454,7 @@ window.addEventListener('storage', event => {
 });
 
 $('#add').append(icon('plus'));
-$('#add').addEventListener('click', addMenu);
+$('#add').addEventListener('click', () => addMenu());
 $('#organize').addEventListener('click', () => { organizing = !organizing; render(); });
 for (const [id, name, action] of [
   ['settings', 'settings', settings], ['close-modal', 'close', closeDialog],
@@ -493,6 +475,7 @@ $('#search-form').addEventListener('submit', event => {
 });
 
 render();
+revealLinkedFolder();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline cache unavailable:', error));
 }

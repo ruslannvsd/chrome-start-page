@@ -72,21 +72,17 @@ async function touchDrag(cdp, from, to, fraction = .5) {
 test('tablet touch reorders and nests folders, then drops onto Home', async t => {
   const { context, page } = await fixture(t, { viewport: { width: 800, height: 1000 }, isMobile: true, hasTouch: true });
   const card = id => page.locator('.card[data-id="' + id + '"]');
-  await page.getByRole('button', { name: 'Open Reading' }).tap();
-  await page.getByRole('heading', { name: 'Reading', exact: true }).waitFor({ timeout: 4000 });
-  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+  await card('reading').getByRole('link', { name: 'Articles' }).waitFor();
   await page.getByRole('button', { name: 'Organize' }).tap();
   const cdp = await context.newCDPSession(page);
-  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), card('reading'), .12);
-  await page.locator('.card[data-id]').first().and(card('reference')).waitFor({ timeout: 4000 });
-  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), card('reading'));
-  await card('reference').waitFor({ state: 'detached', timeout: 4000 });
-  await page.getByRole('button', { name: 'Open Reading' }).tap();
-  await page.getByRole('button', { name: 'Open Reference' }).waitFor({ timeout: 4000 });
-  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), page.getByRole('button', { name: 'Home', exact: true }));
-  await card('reference').waitFor({ state: 'detached', timeout: 4000 });
-  await page.getByRole('button', { name: 'Home', exact: true }).tap();
-  await page.getByRole('button', { name: 'Open Reference' }).waitFor({ timeout: 4000 });
+  const readingRow = card('reading').locator(':scope > .item-row');
+  const grip = page.getByRole('button', { name: 'Move Reference', exact: true });
+  await touchDrag(cdp, grip, readingRow, .12);
+  await page.locator('#grid > .card').first().and(card('reference')).waitFor({ timeout: 4000 });
+  await touchDrag(cdp, grip, readingRow);
+  await card('reading').getByRole('heading', { name: 'Reference', exact: true }).waitFor({ timeout: 4000 });
+  await touchDrag(cdp, grip, page.getByRole('link', { name: 'Start home', exact: true }));
+  await page.locator('#grid > .card').and(card('reference')).waitFor({ timeout: 4000 });
 });
 
 test('touch scrolling from a tile leaves the order and folder unchanged', async t => {
@@ -108,13 +104,11 @@ test('touch scrolling from a tile leaves the order and folder unchanged', async 
 test('creates and edits nested shortcuts and restores the complete backup', async t => {
   const { page } = await fixture(t);
   const button = name => page.getByRole('button', { name, exact: true });
-  await button('Open Tools').click();
-  await button('Add').click();
+  await button('Add to Tools').click();
   await button('New folder').click();
   await page.getByLabel('Name', { exact: true }).fill('Projects');
   await button('Save').click();
-  await button('Open Projects').click();
-  await button('Add').click();
+  await button('Add to Projects').click();
   await button('New shortcut').click();
   await page.getByLabel('Name', { exact: true }).fill('Example');
   await page.getByLabel('Website address').fill('example.org/docs');
@@ -164,11 +158,7 @@ test('creates and edits nested shortcuts and restores the complete backup', asyn
 
 test('grid responds to phone, tablet portrait, tablet landscape and desktop widths', async t => {
   const { page } = await fixture(t);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Columns').selectOption('6');
-  await page.getByLabel('Grid style').selectOption('compact');
-  await page.getByRole('button', { name: 'Save settings' }).click();
-  for (const [width, height, columns] of [[320, 700, 2], [768, 1024, 4], [1024, 768, 6], [1440, 900, 6]]) {
+  for (const [width, height, columns] of [[320, 700, 1], [768, 1024, 2], [1024, 768, 3], [1440, 900, 3]]) {
     await page.setViewportSize({ width, height });
     await page.waitForFunction(count => getComputedStyle(document.querySelector('#grid')).gridTemplateColumns.split(' ').length === count, columns);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -183,22 +173,26 @@ test('cached shell, stored edits and folders still work after going offline', as
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Offline folder');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Offline folder' }).waitFor();
+  const folder = page.getByRole('heading', { name: 'Offline folder' });
+  await folder.waitFor();
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('button', { name: 'Open Offline folder' }).click();
-  await page.getByRole('heading', { name: 'Offline folder' }).waitFor();
+  await folder.waitFor();
 });
 
-test('icon-only layout keeps the top-right Add and names its controls', async t => {
+test('open folder cards show titles and links while the toolbar stays icon-only', async t => {
   const { page } = await fixture(t, { viewport: { width: 800, height: 1000 } });
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   const add = page.getByRole('button', { name: 'Add', exact: true });
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
   assert.ok((await add.boundingBox()).x > (await settings.boundingBox()).x);
-  for (const selector of ['.topbar', '#grid']) {
-    assert.equal(await page.locator(selector).innerText(), '');
-  }
+  assert.equal(await page.locator('.topbar').innerText(), '');
+  const reading = page.locator('#grid > [data-id="reading"]');
+  const tools = page.locator('#grid > [data-id="tools"]');
+  const link = reading.getByRole('link', { name: 'Articles' });
+  assert.equal(await link.getAttribute('href'), 'https://example.org/articles');
+  assert.ok((await link.boundingBox()).x > (await reading.getByRole('heading').boundingBox()).x);
+  assert.ok((await reading.boundingBox()).height > (await tools.boundingBox()).height);
   await add.click();
   for (const name of ['New shortcut', 'New folder']) {
     const choice = page.getByRole('button', { name, exact: true });

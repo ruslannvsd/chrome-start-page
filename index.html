@@ -16,7 +16,7 @@
 <body>
   <img id="wallpaper" alt="" hidden>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Start home">
+    <a class="brand" href="./" aria-label="Start home" data-destination="">
       <img src="./assets/icon-192.png" alt="" width="32" height="32">
     </a>
     <div class="tools">
@@ -36,9 +36,8 @@
     </section>
 
     <section class="collection" aria-labelledby="collection-title">
-      <nav id="breadcrumbs" aria-label="Folder path" hidden></nav>
       <h1 id="collection-title" class="visually-hidden" tabindex="-1">Shortcuts</h1>
-      <p id="organize-help" class="visually-hidden" hidden>Drag a handle to reorder. Drop in the centre of a folder or onto a breadcrumb to move an item.</p>
+      <p id="organize-help" class="visually-hidden" hidden>Drag a handle to reorder. Drop in the centre of a folder to move inside, or on the Start icon to move to the main grid.</p>
       <div id="storage-warning" class="warning" role="alert" hidden></div>
       <div id="grid" class="tiles"></div>
     </section>

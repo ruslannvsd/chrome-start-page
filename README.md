@@ -1,6 +1,6 @@
 # Start
 
-Start is a tablet-first homepage with a Google search field and a personal grid of shortcuts. It runs as a static website with no production dependencies, accounts, advertising or analytics. The interface defaults to dark and can use light mode or follow the device theme. Controls are shown as icons with accessible names and desktop tooltips.
+Start is a tablet-first homepage with a Google search field and a personal grid of shortcuts. It runs as a static website with no production dependencies, accounts, advertising or analytics. The interface defaults to dark and can use light mode or follow the device theme. Toolbar and menu controls use icons with accessible names and desktop tooltips. Folder and shortcut names are visible in the grid.
 
 ## Deploy to GitHub Pages
 
@@ -28,8 +28,8 @@ Sources [Chrome homepage](https://support.google.com/chrome/answer/95314?co=GENI
 ## Using Start
 
 - Enter a query or a web address in the search field. Bare domains use HTTPS. Include `http://` explicitly if an address requires it.
-- Use **+** in the top-right corner to add a shortcut or folder to the current view. Use **⋯** for Edit, Move and Delete. A folder can contain shortcuts and more folders. Use the breadcrumb or browser Back to go up.
-- Turn on **Organize** to reveal drag handles. Drag a handle over the left or right edge of a card to reorder. Drop on the centre of a folder to move inside it, or on a breadcrumb to move up. Tap the handle or use **⋯ → Move** to move an item with a keyboard or without dragging.
+- Use **+** in the top-right corner to add to the main grid or the **+** beside a folder name to add inside it. Open folder cards grow with their contents and indent nested items. Use **⋯** for Edit, Move and Delete.
+- Turn on **Organize** to reveal drag handles. Drag a handle over the left or right edge of a card to reorder. Drop on the centre of a folder to move inside it, or on the Start icon to move an item to the main grid. For nested rows, drop on an outer edge in the upper or lower half to reorder. Tap the handle or use **⋯ → Move** to move an item with a keyboard or without dragging.
 - Use **Settings** for layout density, column preference, icon size, spacing, theme and background. The grid reduces its column count automatically when space is limited. Uploaded images are resized locally.
 - **Export JSON** saves every folder, shortcut and appearance setting, including uploaded images. **Import JSON** replaces the current configuration. **Restore defaults** clears shortcuts and folders and restores the default appearance after confirmation.
 
