@@ -3,7 +3,7 @@ export const MAX_DEPTH = 12;
 export const MAX_BYTES = 3_000_000;
 const MAX_ITEMS = 1000;
 const defaults = {
-  theme: 'system', layout: 'cards', columns: 0, iconSize: 30, gap: 14,
+  theme: 'dark', layout: 'cards', columns: 0, iconSize: 30, gap: 14,
   backgroundColor: '', backgroundImage: '', favicons: true,
 };
 

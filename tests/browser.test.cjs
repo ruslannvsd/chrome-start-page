@@ -90,12 +90,14 @@ test('tablet touch reorders and nests folders, then drops onto Home', async t =>
 });
 
 test('touch scrolling from a tile leaves the order and folder unchanged', async t => {
-  const { context, page } = await fixture(t, { viewport: { width: 390, height: 560 }, isMobile: true, hasTouch: true });
+  const { context, page } = await fixture(t, { viewport: { width: 390, height: 520 }, isMobile: true, hasTouch: true });
   await page.getByRole('button', { name: 'Organize' }).tap();
+  const { x, y, height } = await page.locator('.card[data-id="media"]').boundingBox();
+  const startY = Math.min(508, y + height - 12);
   const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 55, y: 474 }] });
-  for (const y of [449, 418, 387, 352, 315]) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 55, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 12, y: startY }] });
+  for (const distance of [25, 56, 87, 122, 159]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 12, y: startY - distance }] });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForFunction(() => window.scrollY > 20);
@@ -107,7 +109,8 @@ test('creates and edits nested shortcuts and restores the complete backup', asyn
   const { page } = await fixture(t);
   const button = name => page.getByRole('button', { name, exact: true });
   await button('Open Tools').click();
-  await button('Add folder').click();
+  await button('Add').click();
+  await button('New folder').click();
   await page.getByLabel('Name', { exact: true }).fill('Projects');
   await button('Save').click();
   await button('Open Projects').click();
@@ -176,7 +179,8 @@ test('cached shell, stored edits and folders still work after going offline', as
   const { context, page } = await fixture(t, undefined, false);
   assert.equal(await page.locator('.card[data-id]').count(), 0);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await page.getByRole('button', { name: 'Add folder', exact: true }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Offline folder');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Open Offline folder' }).waitFor();
@@ -184,4 +188,21 @@ test('cached shell, stored edits and folders still work after going offline', as
   await page.reload();
   await page.getByRole('button', { name: 'Open Offline folder' }).click();
   await page.getByRole('heading', { name: 'Offline folder' }).waitFor();
+});
+
+test('icon-only layout keeps the top-right Add and names its controls', async t => {
+  const { page } = await fixture(t, { viewport: { width: 800, height: 1000 } });
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  assert.ok((await add.boundingBox()).x > (await settings.boundingBox()).x);
+  for (const selector of ['.topbar', '#grid']) {
+    assert.equal(await page.locator(selector).innerText(), '');
+  }
+  await add.click();
+  for (const name of ['New shortcut', 'New folder']) {
+    const choice = page.getByRole('button', { name, exact: true });
+    assert.equal(await choice.innerText(), '');
+    assert.equal(await choice.locator('svg').count(), 1);
+  }
 });

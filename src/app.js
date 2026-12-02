@@ -24,23 +24,30 @@ function make(tag, classes, label) {
   return element;
 }
 
-function button(label, action, classes, symbol) {
-  const control = make('button', classes, symbol ? undefined : label);
+function labelIcon(control, label) {
+  control.setAttribute('aria-label', label);
+  control.title = label;
+}
+
+function button(label, action, symbol, classes = 'icon-button') {
+  const control = make('button', classes);
   control.type = 'button';
-  if (symbol) {
-    control.append(icon(symbol));
-    control.setAttribute('aria-label', label);
-    control.title = label;
-  }
+  labelIcon(control, label);
+  control.append(icon(symbol));
   if (action) control.addEventListener('click', action);
   return control;
 }
 
-function notify(message) {
+function feedback(element, message, symbol) {
+  element.title = message;
+  element.replaceChildren(icon(symbol), make('span', 'visually-hidden', message));
+}
+
+function notify(message, symbol = 'check') {
   const status = $('#status');
   clearTimeout(statusTimer);
-  status.textContent = message;
-  statusTimer = setTimeout(() => { status.textContent = ''; }, 4000);
+  feedback(status, message, symbol);
+  statusTimer = setTimeout(() => { status.replaceChildren(); status.removeAttribute('title'); }, 4000);
 }
 
 function currentFolder() {
@@ -58,7 +65,7 @@ function openFolder(id) {
 function applyTheme() {
   const theme = config.settings.theme === 'system' ? (appearance.matches ? 'dark' : 'light') : config.settings.theme;
   document.documentElement.dataset.theme = theme;
-  $('meta[name="theme-color"]').content = theme === 'dark' ? '#141923' : '#f5f7fb';
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#090b10' : '#e7ebf2';
 }
 
 function sizeGrid() {
@@ -86,8 +93,7 @@ function applySettings() {
 function tileIcon(item) {
   const holder = make('span', 'tile-icon');
   holder.setAttribute('aria-hidden', 'true');
-  if (item.kind === 'folder') holder.append(icon('folder'));
-  else holder.textContent = Array.from(item.name)[0].toLocaleUpperCase();
+  holder.append(icon(item.kind === 'folder' ? 'folder' : 'globe'));
   const url = item.kind === 'shortcut' ? new URL(item.url) : null;
   const source = item.icon || (config.settings.favicons && url?.protocol === 'https:' ? url.origin + '/favicon.ico' : '');
   if (source) {
@@ -101,13 +107,6 @@ function tileIcon(item) {
   return holder;
 }
 
-function tileText(name, summary) {
-  const text = make('span', 'tile-text');
-  text.append(make('strong', '', name));
-  if (summary) text.append(make('small', '', summary));
-  return text;
-}
-
 function tile(item) {
   const card = make('article', 'card');
   card.dataset.id = item.id;
@@ -115,15 +114,17 @@ function tile(item) {
   card.dataset.color = item.color ?? 'slate';
 
   const folder = item.kind === 'folder';
-  const action = folder ? button(item.name, () => openFolder(item.id), 'tile-action') : make('a', 'tile-action');
-  if (!folder) action.href = item.url;
-  action.setAttribute('aria-label', folder ? 'Open ' + item.name : item.name);
-  const summary = folder ? (item.children.slice(0, 3).map(child => child.name).join(' · ') || 'Empty folder') : new URL(item.url).hostname;
-  action.replaceChildren(tileIcon(item), tileText(item.name, summary));
+  const action = make(folder ? 'button' : 'a', 'tile-action');
+  if (folder) {
+    action.type = 'button';
+    action.addEventListener('click', () => openFolder(item.id));
+  } else action.href = item.url;
+  labelIcon(action, folder ? 'Open ' + item.name : item.name);
+  action.append(tileIcon(item));
 
   const tools = make('div', 'card-tools');
-  if (organizing) tools.append(button('Move ' + item.name, () => moveMenu(item), 'icon-button drag-handle', 'grip'));
-  const more = button('Options for ' + item.name, () => itemMenu(item), 'icon-button', 'more');
+  if (organizing) tools.append(button('Move ' + item.name, () => moveMenu(item), 'grip', 'icon-button drag-handle'));
+  const more = button('Options for ' + item.name, () => itemMenu(item), 'more');
   more.setAttribute('aria-haspopup', 'dialog');
   tools.append(more);
   card.addEventListener('contextmenu', event => {
@@ -135,17 +136,6 @@ function tile(item) {
   return card;
 }
 
-function addTile() {
-  const card = make('div', 'card add-card');
-  card.dataset.color = 'blue';
-  const add = button('Add folder', () => editItem('folder'), 'tile-action add-tile');
-  const mark = make('span', 'tile-icon');
-  mark.append(icon('plus'));
-  add.replaceChildren(mark, tileText('Add folder'));
-  card.append(add);
-  return card;
-}
-
 function render() {
   cancelDrag();
   const current = currentFolder();
@@ -154,18 +144,30 @@ function render() {
   crumbs.hidden = !current;
   if (current) {
     for (const entry of [{ id: '', name: 'Home' }, ...current.parents]) {
-      const crumb = button(entry.name, () => openFolder(entry.id));
+      const crumb = button(entry.name, () => openFolder(entry.id), entry.id ? 'folder' : 'home');
+      if (entry.id) {
+        crumb.dataset.color = entry.color;
+        crumb.replaceChildren(tileIcon(entry));
+      }
       crumb.dataset.destination = entry.id;
       crumbs.append(crumb, icon('chevron'));
     }
+    const location = make('span', 'current-folder');
+    location.setAttribute('aria-current', 'location');
+    location.setAttribute('aria-label', current.item.name);
+    location.title = current.item.name;
+    location.dataset.color = current.item.color;
+    location.append(tileIcon(current.item));
+    crumbs.append(location);
   }
   $('#collection-title').textContent = current?.item.name ?? 'Shortcuts';
-  grid.replaceChildren(...(current?.item.children ?? config.items).map(tile), addTile());
-  $('#organize').replaceChildren(icon(organizing ? 'check' : 'organize'), make('span', '', organizing ? 'Done' : 'Organize'));
+  grid.replaceChildren(...(current?.item.children ?? config.items).map(tile));
+  $('#organize').replaceChildren(icon(organizing ? 'check' : 'organize'));
+  labelIcon($('#organize'), organizing ? 'Done' : 'Organize');
   $('#organize').setAttribute('aria-pressed', organizing);
   document.body.classList.toggle('organizing', organizing);
   $('#organize-help').hidden = !organizing;
-  $('#storage-warning').textContent = warning;
+  if (warning) feedback($('#storage-warning'), warning, 'warning');
   $('#storage-warning').hidden = !warning;
   applySettings();
 }
@@ -178,12 +180,26 @@ function commit(candidate, replace = false) {
   render();
 }
 
-function showDialog(title, node) {
+function showDialog(title, node, symbol) {
   if (busy) return;
   if (!modal.open) returnFocus = document.activeElement;
   ++modalVersion;
   $('#dialog-title').textContent = title;
+  $('#dialog-symbol').replaceChildren(icon(symbol));
+  $('#dialog-symbol').title = title;
   content.replaceChildren(node);
+  const context = content.querySelector('#dialog-context');
+  if (context) modal.setAttribute('aria-describedby', context.id);
+  else modal.removeAttribute('aria-describedby');
+  for (const control of content.querySelectorAll('[data-icon]')) {
+    control.prepend(icon(control.dataset.icon));
+  }
+  for (const input of content.querySelectorAll('.file-field input')) {
+    input.addEventListener('change', () => {
+      const label = input.closest('label');
+      label.querySelector('svg').replaceWith(icon(input.files.length ? 'check' : label.dataset.icon));
+    });
+  }
   if (!modal.open) modal.showModal();
   const first = content.querySelector('[autofocus], input:not([type="hidden"]), select, button');
   first?.focus();
@@ -221,7 +237,7 @@ function submit(form, action) {
       closeDialog();
       notify(message);
     } catch (problem) {
-      error.textContent = problem.message;
+      feedback(error, problem.message, 'warning');
       error.hidden = false;
     } finally {
       if (version === modalVersion) {
@@ -233,10 +249,18 @@ function submit(form, action) {
   });
 }
 
-function choose(title, options) {
+function choose(title, options, symbol) {
   const list = make('div', 'choice-list');
-  for (const option of options) list.append(button(option.label, option.action, option.danger ? 'danger' : ''));
-  showDialog(title, list);
+  for (const option of options) {
+    const item = button(option.label, option.action, option.symbol,
+      option.danger ? 'icon-button danger' : 'icon-button');
+    if (option.folder) {
+      item.dataset.color = option.folder.color;
+      item.replaceChildren(tileIcon(option.folder));
+    }
+    list.append(item);
+  }
+  showDialog(title, list, symbol);
 }
 
 function editItem(kind, original) {
@@ -269,38 +293,40 @@ function editItem(kind, original) {
     else siblings.push(item);
     return { candidate, message: original ? 'Changes saved' : folder ? 'Folder added' : 'Shortcut added' };
   });
-  showDialog(original ? (folder ? 'Edit folder' : 'Edit shortcut') : (folder ? 'New folder' : 'New shortcut'), form);
+  showDialog(original ? (folder ? 'Edit folder' : 'Edit shortcut') : (folder ? 'New folder' : 'New shortcut'), form, original ? 'edit' : folder ? 'folderAdd' : 'link');
   name.focus();
 }
 
 function addMenu() {
   choose('Add to ' + (currentFolder()?.item.name ?? 'Shortcuts'), [
-    { label: 'New shortcut', action: () => editItem('shortcut') },
-    { label: 'New folder', action: () => editItem('folder') },
-  ]);
+    { label: 'New shortcut', symbol: 'link', action: () => editItem('shortcut') },
+    { label: 'New folder', symbol: 'folderAdd', action: () => editItem('folder') },
+  ], 'plus');
 }
 
 function confirmChange(title, description, label, action) {
   const form = make('form', 'dialog-form');
-  const explanation = make('p', '', description);
+  const explanation = make('p', 'visually-hidden', description);
+  explanation.id = 'dialog-context';
   const error = make('p', 'form-error');
   error.hidden = true;
   error.setAttribute('role', 'alert');
   const actions = make('div', 'dialog-actions');
-  const confirm = button(label, null, 'danger');
+  const confirm = button(label, null, label === 'Delete' ? 'trash' : 'reset', 'icon-button danger');
+  confirm.title = label + '. ' + description;
   confirm.type = 'submit';
-  actions.append(button('Cancel', closeDialog), confirm);
+  actions.append(button('Cancel', closeDialog, 'close'), confirm);
   form.append(explanation, error, actions);
   submit(form, action);
-  showDialog(title, form);
+  showDialog(title, form, 'warning');
 }
 
 function itemMenu(item) {
   if (modal.open) return;
   choose(item.name, [
-    { label: 'Edit', action: () => editItem(item.kind, item) },
-    { label: 'Move', action: () => moveMenu(item) },
-    { label: 'Delete', danger: true, action: () => {
+    { label: 'Edit', symbol: 'edit', action: () => editItem(item.kind, item) },
+    { label: 'Move', symbol: 'move', action: () => moveMenu(item) },
+    { label: 'Delete', symbol: 'trash', danger: true, action: () => {
       confirmChange('Delete ' + item.name + '?', item.kind === 'folder' && item.children.length ?
         'This deletes the folder and everything inside it.' : 'This removes the item from Start.', 'Delete', () => {
         const candidate = structuredClone(config);
@@ -310,7 +336,7 @@ function itemMenu(item) {
         return { candidate, message: 'Item deleted' };
       });
     } },
-  ]);
+  ], item.kind === 'folder' ? 'folder' : 'globe');
 }
 
 function move(source, target, placement) {
@@ -324,9 +350,9 @@ function move(source, target, placement) {
     if (modal.open) {
       const message = content.querySelector('.form-error') ?? make('p', 'form-error');
       message.setAttribute('role', 'alert');
-      message.textContent = error.message;
+      feedback(message, error.message, 'warning');
       content.append(message);
-    } else notify(error.message);
+    } else notify(error.message, 'warning');
   }
 }
 
@@ -334,21 +360,21 @@ function moveMenu(item) {
   const { siblings, parents } = findItem(config.items, item.id);
   const options = [];
   const index = siblings.indexOf(item);
-  if (index > 0) options.push({ label: 'Move one position earlier', action: () => move(item.id, siblings[index - 1].id, 'before') });
-  if (index + 1 < siblings.length) options.push({ label: 'Move one position later', action: () => move(item.id, siblings[index + 1].id, 'after') });
-  const home = { label: 'Move to Home', action: () => move(item.id, '', 'inside') };
+  if (index > 0) options.push({ label: 'Move one position earlier', symbol: 'up', action: () => move(item.id, siblings[index - 1].id, 'before') });
+  if (index + 1 < siblings.length) options.push({ label: 'Move one position later', symbol: 'down', action: () => move(item.id, siblings[index + 1].id, 'after') });
+  const home = { label: 'Move to Home', symbol: 'home', action: () => move(item.id, '', 'inside') };
   if (parents.length) options.push(home);
   function addFolders(items, names) {
     for (const entry of items) {
       if (entry.kind !== 'folder' || entry.id === item.id) continue;
       const path = [...names, entry.name];
-      if (entry.children !== siblings) options.push({ label: 'Move to ' + path.join(' / '), action: () => move(item.id, entry.id, 'inside') });
+      if (entry.children !== siblings) options.push({ label: 'Move to ' + path.join(' / '), symbol: 'folder', folder: entry, action: () => move(item.id, entry.id, 'inside') });
       addFolders(entry.children, path);
     }
   }
   addFolders(config.items, []);
-  if (!options.length) options.push({ label: 'Close', action: closeDialog });
-  choose('Move ' + item.name, options);
+  if (!options.length) options.push({ label: 'Close', symbol: 'close', action: closeDialog });
+  choose('Move ' + item.name, options, 'move');
 }
 
 function download() {
@@ -368,9 +394,12 @@ function download() {
 
 function importMenu() {
   const form = make('form', 'dialog-form');
-  const label = make('label', '', 'Configuration file');
+  const label = make('label', 'file-field');
+  label.dataset.icon = 'file';
+  label.title = 'Configuration file';
   const input = make('input');
   input.type = 'file';
+  input.setAttribute('aria-label', 'Configuration file');
   input.name = 'file';
   input.accept = '.json,application/json';
   input.required = true;
@@ -378,15 +407,20 @@ function importMenu() {
   const error = make('p', 'form-error');
   error.setAttribute('role', 'alert');
   error.hidden = true;
-  const accept = button('Replace configuration', null, 'primary');
+  const accept = button('Replace configuration', null, 'check', 'primary icon-button');
   accept.type = 'submit';
-  form.append(make('p', '', 'Import replaces your current shortcuts, folders and settings.'), label, error, accept);
+  const explanation = make('p', 'visually-hidden', 'Import replaces your current shortcuts, folders and settings.');
+  explanation.id = 'dialog-context';
+  accept.title = 'Replace configuration. ' + explanation.textContent;
+  const actions = make('div', 'dialog-actions');
+  actions.append(accept);
+  form.append(explanation, label, error, actions);
   submit(form, async data => {
     const file = data.get('file');
     if (!file?.size || file.size > MAX_BYTES) throw new Error('Choose a Start JSON backup under 3 MB.');
     return { candidate: parseConfig(await file.text()), message: 'Configuration imported', replace: true };
   });
-  showDialog('Import configuration', form);
+  showDialog('Import configuration', form, 'upload');
 }
 
 function settings() {
@@ -394,13 +428,6 @@ function settings() {
   const form = template.querySelector('form');
   const values = config.settings;
   for (const name of ['theme', 'layout', 'columns', 'iconSize', 'gap']) form.elements.namedItem(name).value = values[name];
-  for (const name of ['iconSize', 'gap']) {
-    const input = form.elements.namedItem(name);
-    const output = form.querySelector('[data-for="' + name + '"]');
-    const sync = () => { output.value = input.value + ' px'; };
-    input.addEventListener('input', sync);
-    sync();
-  }
   form.elements.backgroundColor.value = values.backgroundColor || '#e7eeff';
   form.elements.backgroundColor.addEventListener('input', () => { form.elements.customColor.checked = true; });
   form.elements.customColor.checked = Boolean(values.backgroundColor);
@@ -425,7 +452,7 @@ function settings() {
     confirmChange('Restore defaults?', 'This replaces your shortcuts, folders and settings with an empty page and default appearance.', 'Restore defaults', () =>
       ({ candidate: defaultConfig(), message: 'Defaults restored', replace: true }));
   });
-  showDialog('Settings', template);
+  showDialog('Settings', template, 'settings');
 }
 
 const cancelDrag = setupDrag(grid, move);
@@ -444,7 +471,7 @@ window.addEventListener('storage', event => {
   if (editing) notify('Configuration changed in another tab. Reopen the editor to continue.');
 });
 
-$('#add').append(icon('plus'), 'Add');
+$('#add').append(icon('plus'));
 $('#add').addEventListener('click', addMenu);
 $('#organize').addEventListener('click', () => { organizing = !organizing; render(); });
 for (const [id, name, action] of [
@@ -461,7 +488,7 @@ $('#search-form').addEventListener('submit', event => {
     const destination = searchDestination($('#search').value);
     if (destination) location.assign(destination);
   } catch (error) {
-    notify(error.message);
+    notify(error.message, 'warning');
   }
 });
 

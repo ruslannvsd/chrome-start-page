@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#090b10">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'self'">
   <title>Start</title>
@@ -17,80 +17,103 @@
   <img id="wallpaper" alt="" hidden>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Start home">
-      <img src="./assets/icon-192.png" alt="" width="32" height="32"> <span>Start</span>
+      <img src="./assets/icon-192.png" alt="" width="32" height="32">
     </a>
     <div class="tools">
-      <button id="organize" class="toolbar-button" type="button" aria-pressed="false"></button>
+      <button id="organize" class="icon-button toolbar-button" type="button" aria-pressed="false"></button>
       <button id="settings" class="icon-button toolbar-button" type="button" aria-label="Settings" title="Settings"></button>
+      <button id="add" class="icon-button toolbar-button" type="button" aria-label="Add" title="Add" aria-haspopup="dialog"></button>
     </div>
   </header>
 
   <main>
     <section class="hero" aria-label="Web search">
-      <h1>Start here.</h1>
       <form id="search-form" class="search">
         <button id="search-button" class="icon-button" type="submit" aria-label="Search Google"></button>
-        <input id="search" type="text" placeholder="Search Google or enter a URL" aria-label="Search Google or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <input id="search" type="text" aria-label="Search Google or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
         <button id="go-button" class="icon-button" type="submit" aria-label="Go"></button>
       </form>
     </section>
 
     <section class="collection" aria-labelledby="collection-title">
-      <div class="collection-bar">
-        <div class="collection-heading">
-          <nav id="breadcrumbs" aria-label="Folder path" hidden></nav>
-          <h2 id="collection-title" tabindex="-1">Shortcuts</h2>
-        </div>
-        <button id="add" class="primary" type="button" aria-haspopup="dialog"></button>
-      </div>
-      <p id="organize-help" class="organize-help" hidden>Drag a handle to reorder. Drop in the centre of a folder or onto a breadcrumb to move an item.</p>
-      <p id="storage-warning" class="warning" role="alert" hidden></p>
+      <nav id="breadcrumbs" aria-label="Folder path" hidden></nav>
+      <h1 id="collection-title" class="visually-hidden" tabindex="-1">Shortcuts</h1>
+      <p id="organize-help" class="visually-hidden" hidden>Drag a handle to reorder. Drop in the centre of a folder or onto a breadcrumb to move an item.</p>
+      <div id="storage-warning" class="warning" role="alert" hidden></div>
       <div id="grid" class="tiles"></div>
     </section>
   </main>
 
   <dialog id="modal" aria-labelledby="dialog-title">
     <header class="dialog-header">
-      <h2 id="dialog-title"></h2>
+      <span id="dialog-symbol" aria-hidden="true"></span>
+      <h2 id="dialog-title" class="visually-hidden"></h2>
       <button id="close-modal" class="icon-button" type="button" aria-label="Close"></button>
     </header>
     <div id="dialog-content"></div>
   </dialog>
   <template id="settings-template">
     <form class="dialog-form">
-      <label>Theme<select name="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label data-icon="sun" title="Theme">
+        <select name="theme" aria-label="Theme">
+          <option value="system" aria-label="System">◐</option>
+          <option value="light" aria-label="Light">☀</option>
+          <option value="dark" aria-label="Dark">☾</option>
+        </select>
+      </label>
       <div class="field-row">
-        <label>Columns<select name="columns"><option value="0">Automatic</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
-        <label>Grid style<select name="layout"><option value="cards">Cards</option><option value="compact">Compact</option></select></label>
+        <label data-icon="columns" title="Columns">
+          <select name="columns" aria-label="Columns">
+            <option value="0" aria-label="Automatic">↔</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+            <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          </select>
+        </label>
+        <label data-icon="organize" title="Grid style">
+          <select name="layout" aria-label="Grid style">
+            <option value="cards" aria-label="Cards">▦</option>
+            <option value="compact" aria-label="Compact">▤</option>
+          </select>
+        </label>
       </div>
-      <label>Icon size <output data-for="iconSize"></output><input name="iconSize" type="range" min="24" max="64"></label>
-      <label>Spacing <output data-for="gap"></output><input name="gap" type="range" min="8" max="32"></label>
+      <label data-icon="size" title="Icon size"><input name="iconSize" type="range" aria-label="Icon size" min="24" max="64"></label>
+      <label data-icon="spacing" title="Spacing"><input name="gap" type="range" aria-label="Spacing" min="8" max="32"></label>
       <div class="field-row">
-        <label>Background colour<input name="backgroundColor" type="color"></label>
-        <label class="check"><input name="customColor" type="checkbox"> Use custom colour</label>
+        <label data-icon="palette" title="Background colour"><input name="backgroundColor" type="color" aria-label="Background colour"></label>
+        <label class="check" data-icon="palette" title="Use custom colour"><input name="customColor" type="checkbox" aria-label="Use custom colour"></label>
       </div>
-      <label>Background image<input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-      <label class="check"><input name="removeImage" type="checkbox"> Remove current image</label>
-      <label class="check"><input name="favicons" type="checkbox"> Fetch favicons directly from websites</label>
-      <p class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button class="primary" type="submit">Save settings</button></div>
+      <div class="field-row">
+        <label class="file-field" data-icon="image" title="Background image"><input name="image" type="file" aria-label="Background image" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label class="check" data-icon="trash" title="Remove current image"><input name="removeImage" type="checkbox" aria-label="Remove current image"></label>
+      </div>
+      <label class="check" data-icon="globe" title="Fetch site icons"><input name="favicons" type="checkbox" aria-label="Fetch favicons directly from websites"></label>
+      <div class="form-error" role="alert" hidden></div>
+      <div class="dialog-actions"><button class="primary icon-button" type="submit" aria-label="Save settings" title="Save settings" data-icon="check"></button></div>
     </form>
     <section class="data-actions" aria-label="Configuration">
-      <button type="button" data-action="export">Export JSON</button>
-      <button type="button" data-action="import">Import JSON</button>
-      <button type="button" data-action="reset" class="danger">Restore defaults</button>
+      <button class="icon-button" type="button" data-action="export" aria-label="Export JSON" title="Export JSON" data-icon="download"></button>
+      <button class="icon-button" type="button" data-action="import" aria-label="Import JSON" title="Import JSON" data-icon="upload"></button>
+      <button class="icon-button danger" type="button" data-action="reset" aria-label="Restore defaults" title="Restore defaults" data-icon="reset"></button>
     </section>
   </template>
 
   <template id="editor-template">
     <form class="dialog-form">
-      <label>Name<input name="label" type="text" required maxlength="80" autocomplete="off" autofocus></label>
-      <label data-shortcut>Website address<input name="url" type="text" required maxlength="2048" placeholder="example.com" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label data-folder>Folder colour<select name="color"><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="amber">Amber</option><option value="slate">Slate</option><option value="rose">Rose</option></select></label>
-      <label>Custom icon<input name="icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-      <label class="check" data-remove><input name="removeIcon" type="checkbox"> Remove current icon</label>
-      <p class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button class="primary" type="submit">Save</button></div>
+      <label data-icon="tag" title="Name"><input name="label" type="text" aria-label="Name" required maxlength="80" autocomplete="off" autofocus></label>
+      <label data-shortcut data-icon="link" title="Website address"><input name="url" type="text" aria-label="Website address" required maxlength="2048" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label data-folder data-icon="palette" title="Folder colour">
+        <select name="color" aria-label="Folder colour">
+          <option value="blue" aria-label="Blue">🔵</option><option value="green" aria-label="Green">🟢</option>
+          <option value="purple" aria-label="Purple">🟣</option><option value="amber" aria-label="Amber">🟠</option>
+          <option value="slate" aria-label="Slate">⚪</option><option value="rose" aria-label="Rose">🔴</option>
+        </select>
+      </label>
+      <div class="field-row">
+        <label class="file-field" data-icon="image" title="Custom icon"><input name="icon" type="file" aria-label="Custom icon" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label class="check" data-remove data-icon="trash" title="Remove current icon"><input name="removeIcon" type="checkbox" aria-label="Remove current icon"></label>
+      </div>
+      <div class="form-error" role="alert" hidden></div>
+      <div class="dialog-actions"><button class="primary icon-button" type="submit" aria-label="Save" title="Save" data-icon="check"></button></div>
     </form>
   </template>
   <div id="status" class="status" role="status" aria-live="polite"></div>

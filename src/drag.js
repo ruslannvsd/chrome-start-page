@@ -81,7 +81,8 @@ export function setupDrag(grid, onMove) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 7) return;
       drag.preview = document.createElement('div');
       drag.preview.className = 'drag-preview';
-      drag.preview.textContent = drag.card.querySelector('strong').textContent;
+      drag.preview.dataset.color = drag.card.dataset.color;
+      drag.preview.append(drag.card.querySelector('.tile-icon').cloneNode(true));
       drag.preview.setAttribute('aria-hidden', 'true');
       document.body.append(drag.preview);
       document.body.classList.add('dragging');

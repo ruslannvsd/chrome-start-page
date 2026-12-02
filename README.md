@@ -1,6 +1,6 @@
 # Start
 
-Start is a tablet-first homepage with a Google search field and a personal grid of shortcuts. It runs as a static website with no production dependencies, accounts, advertising or analytics. Light and dark themes follow the device until you choose an override.
+Start is a tablet-first homepage with a Google search field and a personal grid of shortcuts. It runs as a static website with no production dependencies, accounts, advertising or analytics. The interface defaults to dark and can use light mode or follow the device theme. Controls are shown as icons with accessible names and desktop tooltips.
 
 ## Deploy to GitHub Pages
 
@@ -28,7 +28,7 @@ Sources [Chrome homepage](https://support.google.com/chrome/answer/95314?co=GENI
 ## Using Start
 
 - Enter a query or a web address in the search field. Bare domains use HTTPS. Include `http://` explicitly if an address requires it.
-- Use **Add** for either a shortcut or a folder in the current view. Use **⋯** for Edit, Move and Delete. A folder can contain shortcuts and more folders. Use the breadcrumb or browser Back to go up.
+- Use **+** in the top-right corner to add a shortcut or folder to the current view. Use **⋯** for Edit, Move and Delete. A folder can contain shortcuts and more folders. Use the breadcrumb or browser Back to go up.
 - Turn on **Organize** to reveal drag handles. Drag a handle over the left or right edge of a card to reorder. Drop on the centre of a folder to move inside it, or on a breadcrumb to move up. Tap the handle or use **⋯ → Move** to move an item with a keyboard or without dragging.
 - Use **Settings** for layout density, column preference, icon size, spacing, theme and background. The grid reduces its column count automatically when space is limited. Uploaded images are resized locally.
 - **Export JSON** saves every folder, shortcut and appearance setting, including uploaded images. **Import JSON** replaces the current configuration. **Restore defaults** clears shortcuts and folders and restores the default appearance after confirmation.
@@ -37,7 +37,7 @@ Sources [Chrome homepage](https://support.google.com/chrome/answer/95314?co=GENI
 
 - New installations start with an empty shortcut grid. Shortcuts, folders, backgrounds and preferences are stored in `localStorage` for the current browser profile, origin and deployment path. Site data deletion, private browsing and moving to a new URL can remove access to those edits. Use a JSON backup to move a configuration between devices. Start currently has no account or sync service.
 - The app accepts HTTP and HTTPS shortcuts and rejects embedded credentials, script schemes and executable import formats. Imports are limited to 3 MB, 1,000 items and 12 levels. A failed import leaves existing data in place.
-- For HTTPS shortcuts, Start tries the site’s own `/favicon.ico` with no referrer. The site still receives a normal image request. Sites without that path, sites that block the request and HTTP shortcuts fall back to initials. Disable the requests in Settings or upload a custom icon. PNG, JPEG, WebP and GIF files are supported. Animated images are stored as a still frame.
+- For HTTPS shortcuts, Start tries the site’s own `/favicon.ico` with no referrer. The site still receives a normal image request. Sites without that path, sites that block the request and HTTP shortcuts fall back to a globe icon. Disable the requests in Settings or upload a custom icon. PNG, JPEG, WebP and GIF files are supported. Animated images are stored as a still frame.
 - The cached app shell, folder navigation, settings and local edits work offline after the first successful cache install. Google results and linked sites need connectivity. Favicons are not part of the offline cache.
 - For a new deployment that changes the shell, increment the cache version in `sw.js`. Close all open Start tabs and installed instances to let the updated worker activate.
 
