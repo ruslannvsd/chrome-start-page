@@ -1,0 +1,187 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { createServer } = require('node:http');
+const { createReadStream } = require('node:fs');
+const { stat, readFile } = require('node:fs/promises');
+const path = require('node:path');
+const sampleItems = require('./fixtures.json');
+
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let browser, server, url;
+
+test.before(async () => {
+  // Serve under a project path to catch deployment bugs hidden at the origin root.
+  server = createServer(async (request, response) => {
+    const pathname = new URL(request.url, 'http://localhost').pathname;
+    const relative = pathname.slice('/demo/'.length) || 'index.html';
+    const file = path.resolve(root, relative);
+    try {
+      if (!pathname.startsWith('/demo/') || !file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
+        throw new Error('Not found');
+      }
+      response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+      createReadStream(file).pipe(response);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  url = 'http://127.0.0.1:' + server.address().port + '/demo/';
+  browser = await chromium.launch(process.env.START_CHROMIUM ? { executablePath: process.env.START_CHROMIUM } : {});
+});
+
+test.after(async () => {
+  await browser?.close();
+  await new Promise(resolve => server?.close(resolve));
+});
+
+async function fixture(t, options, seed = true) {
+  const context = await browser.newContext(options);
+  t.after(() => context.close());
+  await context.route(/^https:\/\//, route => route.abort());
+  if (seed) await context.addInitScript(items => {
+    const key = 'start:config:' + location.pathname;
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify({ version: 1, settings: {}, items }));
+    }
+  }, sampleItems);
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.getByRole('heading', { name: 'Shortcuts' }).waitFor();
+  return { context, page };
+}
+
+async function touchDrag(cdp, from, to, fraction = .5) {
+  await from.scrollIntoViewIfNeeded();
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  const targetX = end.x + end.width * fraction;
+  const targetY = end.y + end.height / 2;
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [{ x, y }]);
+  for (let i = 1; i <= 9; i++) {
+    await send('touchMove', [{ x: x + (targetX - x) * i / 9, y: y + (targetY - y) * i / 9 }]);
+  }
+  await send('touchEnd', []);
+}
+
+test('tablet touch reorders and nests folders, then drops onto Home', async t => {
+  const { context, page } = await fixture(t, { viewport: { width: 800, height: 1000 }, isMobile: true, hasTouch: true });
+  const card = id => page.locator('.card[data-id="' + id + '"]');
+  await page.getByRole('button', { name: 'Open Reading' }).tap();
+  await page.getByRole('heading', { name: 'Reading', exact: true }).waitFor({ timeout: 4000 });
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: 'Organize' }).tap();
+  const cdp = await context.newCDPSession(page);
+  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), card('reading'), .12);
+  await page.locator('.card[data-id]').first().and(card('reference')).waitFor({ timeout: 4000 });
+  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), card('reading'));
+  await card('reference').waitFor({ state: 'detached', timeout: 4000 });
+  await page.getByRole('button', { name: 'Open Reading' }).tap();
+  await page.getByRole('button', { name: 'Open Reference' }).waitFor({ timeout: 4000 });
+  await touchDrag(cdp, page.getByRole('button', { name: 'Move Reference', exact: true }), page.getByRole('button', { name: 'Home', exact: true }));
+  await card('reference').waitFor({ state: 'detached', timeout: 4000 });
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: 'Open Reference' }).waitFor({ timeout: 4000 });
+});
+
+test('touch scrolling from a tile leaves the order and folder unchanged', async t => {
+  const { context, page } = await fixture(t, { viewport: { width: 390, height: 560 }, isMobile: true, hasTouch: true });
+  await page.getByRole('button', { name: 'Organize' }).tap();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 55, y: 474 }] });
+  for (const y of [449, 418, 387, 352, 315]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 55, y }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.scrollY > 20);
+  assert.equal(await page.locator('.card[data-id]').first().getAttribute('data-id'), 'reading');
+  assert.equal(new URL(page.url()).hash, '');
+});
+
+test('creates and edits nested shortcuts and restores the complete backup', async t => {
+  const { page } = await fixture(t);
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Open Tools').click();
+  await button('Add folder').click();
+  await page.getByLabel('Name', { exact: true }).fill('Projects');
+  await button('Save').click();
+  await button('Open Projects').click();
+  await button('Add').click();
+  await button('New shortcut').click();
+  await page.getByLabel('Name', { exact: true }).fill('Example');
+  await page.getByLabel('Website address').fill('example.org/docs');
+  const png = path.join(root, 'assets', 'icon-192.png');
+  await page.getByLabel('Custom icon').setInputFiles(png);
+  await button('Save').click();
+  await page.getByRole('link', { name: 'Example', exact: true }).waitFor();
+  await button('Options for Example').click();
+  await button('Edit').click();
+  await page.getByLabel('Name', { exact: true }).fill('Documentation');
+  await button('Save').click();
+  await page.reload();
+  const link = page.getByRole('link', { name: 'Documentation' });
+  await link.waitFor();
+  assert.equal(await link.getAttribute('href'), 'https://example.org/docs');
+
+  await button('Settings').click();
+  await page.getByLabel('Theme').selectOption('dark');
+  await page.getByLabel('Background image').setInputFiles(png);
+  await button('Save settings').click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await button('Settings').click();
+  const downloaded = page.waitForEvent('download');
+  await button('Export JSON').click();
+  const backup = await readFile(await (await downloaded).path());
+  assert.match(JSON.parse(backup).settings.backgroundImage, /^data:image\//);
+
+  await button('Restore defaults').click();
+  await button('Restore defaults').click();
+  await page.getByRole('heading', { name: 'Shortcuts' }).waitFor();
+  assert.equal(await page.locator('.card[data-id]').count(), 0);
+  await button('Settings').click();
+  await button('Import JSON').click();
+  const upload = page.getByLabel('Configuration file');
+  await upload.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await button('Replace configuration').click();
+  await page.getByText('This file is not a supported Start configuration.').waitFor();
+  await upload.setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: backup });
+  await button('Replace configuration').click();
+  await link.waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await button('Options for Documentation').click();
+  await button('Delete').click();
+  await button('Delete').click();
+  await link.waitFor({ state: 'detached' });
+});
+
+test('grid responds to phone, tablet portrait, tablet landscape and desktop widths', async t => {
+  const { page } = await fixture(t);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Columns').selectOption('6');
+  await page.getByLabel('Grid style').selectOption('compact');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  for (const [width, height, columns] of [[320, 700, 2], [768, 1024, 4], [1024, 768, 6], [1440, 900, 6]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(count => getComputedStyle(document.querySelector('#grid')).gridTemplateColumns.split(' ').length === count, columns);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+});
+
+test('cached shell, stored edits and folders still work after going offline', async t => {
+  const { context, page } = await fixture(t, undefined, false);
+  assert.equal(await page.locator('.card[data-id]').count(), 0);
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.getByRole('button', { name: 'Add folder', exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Offline folder');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Offline folder' }).waitFor();
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open Offline folder' }).click();
+  await page.getByRole('heading', { name: 'Offline folder' }).waitFor();
+});

@@ -1,0 +1,11 @@
+[
+  { "id": "reading", "kind": "folder", "name": "Reading", "color": "blue", "children": [
+    { "id": "articles", "kind": "shortcut", "name": "Articles", "url": "https://example.org/articles" }
+  ] },
+  { "id": "tools", "kind": "folder", "name": "Tools", "color": "green", "children": [] },
+  { "id": "reference", "kind": "folder", "name": "Reference", "color": "purple", "children": [] },
+  { "id": "media", "kind": "folder", "name": "Media", "color": "amber", "children": [] },
+  { "id": "utilities", "kind": "folder", "name": "Utilities", "color": "slate", "children": [
+    { "id": "converter", "kind": "shortcut", "name": "Converter", "url": "https://example.org/converter" }
+  ] }
+]
