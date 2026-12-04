@@ -117,22 +117,25 @@ function tile(item) {
   else action.href = item.url;
   action.append(tileIcon(item), make('span', 'item-name', item.name));
 
-  const tools = make('div', 'card-tools');
-  if (organizing) tools.append(button('Move ' + item.name, () => moveMenu(item), 'grip', 'icon-button drag-handle'));
-  if (folder) {
-    const add = button('Add to ' + item.name, () => addMenu(item), 'plus');
-    add.setAttribute('aria-haspopup', 'dialog');
-    tools.append(add);
+  row.append(action);
+  if (organizing) {
+    const tools = make('div', 'card-tools');
+    tools.append(button('Move ' + item.name, () => moveMenu(item), 'grip', 'icon-button drag-handle'));
+    if (folder) {
+      const add = button('Add to ' + item.name, () => addMenu(item), 'plus');
+      add.setAttribute('aria-haspopup', 'dialog');
+      tools.append(add);
+    }
+    const more = button('Options for ' + item.name, () => itemMenu(item), 'more');
+    more.setAttribute('aria-haspopup', 'dialog');
+    tools.append(more);
+    row.append(tools);
+    row.addEventListener('contextmenu', event => {
+      if (event.target.closest('a')) return;
+      event.preventDefault();
+      if (!event.target.closest('.drag-handle')) itemMenu(item);
+    });
   }
-  const more = button('Options for ' + item.name, () => itemMenu(item), 'more');
-  more.setAttribute('aria-haspopup', 'dialog');
-  tools.append(more);
-  row.addEventListener('contextmenu', event => {
-    if (event.target.closest('a')) return;
-    event.preventDefault();
-    if (!event.target.closest('.drag-handle')) itemMenu(item);
-  });
-  row.append(action, tools);
   card.append(row);
   if (folder && item.children.length) {
     const children = make('div', 'folder-children');
@@ -150,6 +153,7 @@ function render() {
   $('#organize').setAttribute('aria-pressed', organizing);
   document.body.classList.toggle('organizing', organizing);
   $('#organize-help').hidden = !organizing;
+  $('#settings').hidden = $('#add').hidden = !organizing;
   if (warning) feedback($('#storage-warning'), warning, 'warning');
   $('#storage-warning').hidden = !warning;
   applySettings();
@@ -164,7 +168,7 @@ function commit(candidate, replace = false) {
 }
 
 function showDialog(title, node, symbol) {
-  if (busy) return;
+  if (!organizing || busy) return;
   if (!modal.open) returnFocus = document.activeElement;
   ++modalVersion;
   $('#dialog-title').textContent = title;
@@ -197,7 +201,7 @@ modal.addEventListener('close', () => {
   busy = false;
   $('#close-modal').disabled = false;
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
-  else $('#add').focus({ preventScroll: true });
+  else $('#organize').focus({ preventScroll: true });
 });
 modal.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 

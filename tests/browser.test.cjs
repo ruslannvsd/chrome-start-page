@@ -104,6 +104,7 @@ test('touch scrolling from a tile leaves the order and folder unchanged', async 
 test('creates and edits nested shortcuts and restores the complete backup', async t => {
   const { page } = await fixture(t);
   const button = name => page.getByRole('button', { name, exact: true });
+  await button('Organize').click();
   await button('Add to Tools').click();
   await button('New folder').click();
   await page.getByLabel('Name', { exact: true }).fill('Projects');
@@ -125,6 +126,7 @@ test('creates and edits nested shortcuts and restores the complete backup', asyn
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), 'https://example.org/docs');
 
+  await button('Organize').click();
   await button('Settings').click();
   await page.getByLabel('Theme').selectOption('dark');
   await page.getByLabel('Background image').setInputFiles(png);
@@ -169,6 +171,7 @@ test('cached shell, stored edits and folders still work after going offline', as
   const { context, page } = await fixture(t, undefined, false);
   assert.equal(await page.locator('.card[data-id]').count(), 0);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.getByRole('button', { name: 'Organize', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Offline folder');
@@ -185,7 +188,6 @@ test('open folder cards show titles and links while the toolbar stays icon-only'
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   const add = page.getByRole('button', { name: 'Add', exact: true });
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
-  assert.ok((await add.boundingBox()).x > (await settings.boundingBox()).x);
   assert.equal(await page.locator('.topbar').innerText(), '');
   const reading = page.locator('#grid > [data-id="reading"]');
   const tools = page.locator('#grid > [data-id="tools"]');
@@ -193,10 +195,29 @@ test('open folder cards show titles and links while the toolbar stays icon-only'
   assert.equal(await link.getAttribute('href'), 'https://example.org/articles');
   assert.ok((await link.boundingBox()).x > (await reading.getByRole('heading').boundingBox()).x);
   assert.ok((await reading.boundingBox()).height > (await tools.boundingBox()).height);
+  const assertBrowseMode = async () => {
+    assert.equal(await add.isVisible(), false);
+    assert.equal(await settings.isVisible(), false);
+    assert.equal(await page.locator('.card-tools').count(), 0);
+    await reading.getByRole('heading').click({ button: 'right' });
+    assert.equal(await page.getByRole('dialog').isVisible(), false);
+    assert.ok(await link.isVisible());
+  };
+  await assertBrowseMode();
+  await page.getByRole('button', { name: 'Organize', exact: true }).click();
+  assert.ok((await add.boundingBox()).x > (await settings.boundingBox()).x);
+  assert.ok(await page.getByRole('button', { name: 'Add to Reading', exact: true }).isVisible());
+  assert.ok(await page.getByRole('button', { name: 'Options for Articles', exact: true }).isVisible());
+  await reading.getByRole('heading').click({ button: 'right' });
+  await page.getByRole('dialog', { name: 'Reading', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await add.click();
   for (const name of ['New shortcut', 'New folder']) {
     const choice = page.getByRole('button', { name, exact: true });
     assert.equal(await choice.innerText(), '');
     assert.equal(await choice.locator('svg').count(), 1);
   }
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await assertBrowseMode();
 });

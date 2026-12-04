@@ -1,6 +1,6 @@
 // Bump the version whenever a file in the shell changes.
 const prefix = 'start-shell:' + self.registration.scope;
-const cacheName = prefix + ':v4';
+const cacheName = prefix + ':v5';
 const resolve = path => new URL(path, self.registration.scope).href;
 const home = resolve('./');
 const index = resolve('./index.html');

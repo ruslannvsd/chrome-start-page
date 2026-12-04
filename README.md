@@ -28,6 +28,7 @@ Sources [Chrome homepage](https://support.google.com/chrome/answer/95314?co=GENI
 ## Using Start
 
 - Enter a query or a web address in the search field. Bare domains use HTTPS. Include `http://` explicitly if an address requires it.
+- Switch to **Organize** to access all menus and editing controls. The regular view shows search and shortcuts.
 - Use **+** in the top-right corner to add to the main grid or the **+** beside a folder name to add inside it. Open folder cards grow with their contents and indent nested items. Use **⋯** for Edit, Move and Delete.
 - Turn on **Organize** to reveal drag handles. Drag a handle over the left or right edge of a card to reorder. Drop on the centre of a folder to move inside it, or on the Start icon to move an item to the main grid. For nested rows, drop on an outer edge in the upper or lower half to reorder. Tap the handle or use **⋯ → Move** to move an item with a keyboard or without dragging.
 - Use **Settings** for layout density, column preference, icon size, spacing, theme and background. The grid reduces its column count automatically when space is limited. Uploaded images are resized locally.
